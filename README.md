@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![macOS ARM64: v1.5.4+](https://img.shields.io/badge/macOS_ARM64-agy_v1.5.4%2B-brightgreen.svg)](https://github.com/IdKomorebi/antigravity-chinese)
-[![Linux x86_64: v1.5.11+](https://img.shields.io/badge/Linux_x86__64-agy_v1.5.11%2B-brightgreen.svg)](https://github.com/IdKomorebi/antigravity-chinese)
+[![Linux x86_64: v1.5.9 ~ v1.6.4+](https://img.shields.io/badge/Linux_x86__64-agy_v1.5.9~v1.6.4%2B-brightgreen.svg)](https://github.com/IdKomorebi/antigravity-chinese)
 [![Models: Gemini & Claude](https://img.shields.io/badge/Models-Gemini_%26_Claude-orange.svg)](https://github.com/IdKomorebi/antigravity-chinese)
 
 **在不损失模型内部 `<thought>` 推理深度的前提下，通过客户端渲染器底层机器码补丁，将自然、洗练的中文思考直接合流渲染在 Antigravity CLI 原生 `▸ Thought for Xs, Y tokens` 槽位内，彻底告别云端英文摘要、单行 `...` 腰斩与右侧边缘吞字。**
@@ -84,19 +84,19 @@ python3 scripts/verify_patch.py
 
 ## 🪟 Windows 平台 AI 自动适配指南
 
-本仓库开箱支持 **macOS Apple Silicon (`agy v1.5.4+`)** 与 **Linux `x86_64` (`agy v1.5.9` / `v1.5.11+`)**，并内置了 Go `.gopclntab` 函数符号自适应定位器。由于 Windows 版 `agy.exe`（PE32+ `x86_64`）与 Linux `x86_64` 采用完全一致的 Go `amd64` 内部寄存器传参 ABI，**Windows 用户无需手动逆向**——只需克隆本仓库，将下方提示词复制发给 **Antigravity CLI / Claude Code / Codex**，AI 即可直接复用本仓库的定位逻辑完成适配：
+本仓库开箱支持 **macOS Apple Silicon (`agy v1.5.4+`)** 与 **Linux `x86_64` (`agy v1.5.9` / `v1.5.11` / `v1.6.4+`)**，并内置了 Go `.gopclntab` 函数符号定位与验证工具。由于 Windows 版 `agy.exe`（PE32+ `x86_64`）与 Linux `x86_64` 采用完全一致的 Go `amd64` 内部寄存器传参 ABI，**Windows 用户无需手动逆向，也无需提前手动克隆仓库**——只需直接把下方带仓库链接的提示词复制发给 **Antigravity CLI / Claude Code / Codex**，AI 即可自动拉取仓库、解析你本机的 `agy.exe` 并完成适配：
 
 ```markdown
-请帮我将当前仓库 `antigravity-chinese` 的原生思考槽位中文合流补丁适配到我本机的 Windows 版 Antigravity CLI (`agy.exe`, PE32+ `x86_64`)：
+请参考 GitHub 仓库 https://github.com/IdKomorebi/antigravity-chinese ，帮我将它的原生思考槽位中文合流与渲染修复补丁适配到我本机的 Windows 版 Antigravity CLI (`agy.exe`, PE32+ `x86_64`)：
 
-1. 先阅读仓库内的 `scripts/patch_agy.py`、`scripts/verify_patch.py`、`rules/GEMINI_ZH_BEST_PRACTICES.md` 以及 `docs/原生思考槽位合流原理与跨平台移植指南.md`，重点参考 `_find_gopclntab_functions()` 与 `_auto_locate_linux_x86_64()` 中的 10 处补丁机器码结构（Go 在 Windows 与 Linux `amd64` 上使用完全相同的 Go Internal ABI 寄存器约定）。
-2. 定位我本机的 `agy.exe` 路径并先备份为 `bin/agy.exe.orig`；解析 PE32+ Section Header（`.text` 与 `.rdata`），调用 `_find_gopclntab_functions()` 获取以下 5 个目标函数的相对偏移，并按 PE 节表公式 `FileOffset = RVA - VirtualAddress + PointerToRawData` 换算为文件字节偏移：
-   - `glamour.WithWordWrap.func1`（折行宽度 `> 20` 时减 `4`）
-   - `render.stepContent`（① 入口合流：当 `0 < Response.len <= 640` 且满足 `ToolCalls.len > 0` 或 `step.Status != 3` 时，将思考切片寄存器指向中文 `Response` 并置合流标记为 `-1`；② 折叠第二行摘要条件由 `je` 改为 `jle`；③ `verbosity == "low"` 分支由 `je` 改为 `jle`；④ 进入 `renderPlannerBody` 前的汇聚条件由 `je` 改为 `jle` 抑制下方重复正文；⑤ 流式纯思考分支的 `call fitDetailText` 替换为 5B `nop`）
+1. 先将仓库克隆到本地（例如 `%USERPROFILE%\.gemini\antigravity-chinese`），阅读其中的 `scripts/patch_agy.py`、`scripts/verify_patch.py`、`rules/GEMINI_ZH_BEST_PRACTICES.md` 以及 `docs/原生思考槽位合流原理与跨平台移植指南.md`，重点参考 Linux `x86_64` 的 `v1.6.4`（`glamour/v2` + `RawThinking`）与 `v1.5.11` 补丁逻辑及 `_find_gopclntab_functions()`（Go 在 Windows 与 Linux `amd64` 上使用完全相同的 Go Internal ABI 寄存器约定）。
+2. 定位我本机的 `agy.exe` 路径并先备份为 `bin/agy.exe.orig`；解析 PE32+ Section Header（`.text` 与 `.rdata`），结合 `.gopclntab` 与 proto getter（`(*CortexStepPlannerResponse).GetResponse/GetThinking/GetRawThinking/GetToolCalls`）核对当前版本的真实结构体偏移，换算文件字节偏移 `FileOffset = RVA - VirtualAddress + PointerToRawData` 并定位以下目标函数：
+   - Markdown 安全右边距：`v1.6.4+` 在 `render.renderDoc` 设置 `ansi.Options.WordWrap` 处（借函数尾 `int3` 对齐区实现 `width > 20` 时减 `4`）；旧版 `v1.5.x` 在 `glamour.WithWordWrap.func1`
+   - `render.stepContent`（① 入口合流：当 `0 < Response.len <= 640` 且满足 `ToolCalls.len > 0` 或 `step.Status != 3` 时，将思考切片指向中文 `Response` 并置合流标记为 `-1`，否则完整保留 `RawThinking -> Thinking` 回退；② 折叠第二行摘要条件由 `je` 改为 `jle`；③ `verbosity == "low"` 分支由 `je` 改为 `jle`；④ 进入 `renderPlannerBody` 前的汇聚条件由 `je` 改为 `jle` 抑制下方重复正文；⑤ 流式纯思考分支的 `call fitDetailText` 替换为 5B `nop`）
    - `render.collapsedThinkingSnippet`（跳过 `\n\n` 末段截取 `jl -> jmp`，并将 `call fitDetailText` 替换为 5B `nop`）
    - `render.semanticMilestoneLines`（将两处 `call fitDetailText` 替换为 5B `nop`）
    - （可选 `--ui-zh`）在 `.rdata` 中定位 `"Thought for %s, %s tokens"` 等 5 处英文词条做 UTF-8 等长替换。
-3. 反汇编核对每一处指令长度、寄存器编号与相对跳转偏移，确保所有 `BinaryPatch` 严格满足 `len(original) == len(patched)`，在 `scripts/patch_agy.py` 的 `PE_MAGIC` 分支中接入 Windows 自动定位支持，并提供 PowerShell 一键启用/还原脚本（将 `rules/GEMINI_ZH_BEST_PRACTICES.md` 部署至 `%USERPROFILE%\.gemini\config\GEMINI.md`）。
+3. 反汇编核对每一处指令长度、寄存器编号与相对跳转偏移，确保所有 `BinaryPatch` 严格满足 `len(original) == len(patched)`，在 `scripts/patch_agy.py` 的 `PE_MAGIC` 分支中接入 Windows 适配支持，并提供 PowerShell 一键启用/还原脚本（将 `rules/GEMINI_ZH_BEST_PRACTICES.md` 部署至 `%USERPROFILE%\.gemini\config\GEMINI.md`）。
 4. 先运行 `--dry-run` 与隔离构建，再执行 `python scripts/verify_patch.py` 和 `agy.exe --version` 校验 100% 通过后汇报结果。
 ```
 
