@@ -7,8 +7,8 @@ Antigravity CLI 原生思考槽位中文合流与渲染修复补丁引擎
 - macOS Apple Silicon (arm64 Mach-O, agy v1.5.4+)：
   10 处核心二进制补丁（原生思考槽位中文合流 + 流式防闪烁/防吞没 + 解除 '...' 截断 + Glamour 右边距防吞字）
   + 可选 5 处 UI 状态词条汉化 (--ui-zh)，并自动执行 codesign -f -s - 重签名。
-- Linux x86_64 (ELF, agy v1.5.9 / v1.5.11+)：
-  10 处核心二进制补丁（原生思考槽位中文合流 + 流式/完成态防重复渲染 + 解除 '...' 截断 + Glamour 右边距防吞字）
+- Linux x86_64 (ELF, agy v1.5.9 / v1.5.11 / v1.6.4+)：
+  10~11 处核心二进制补丁（原生思考槽位中文合流 + 流式/完成态防重复渲染 + 解除 '...' 截断 + Glamour/renderDoc 右边距防吞字）
   + 可选 5 处 UI 状态词条汉化 (--ui-zh)。
 - 跨版本自适应重定位：
   当 agy 自动升级至新小版本时，自动解析二进制内置的 Go 1.22+ .gopclntab 符号表并校验函数内唯一指令特征完成无感适配。
@@ -292,6 +292,108 @@ def _build_linux_x86_64_core_patches(
     return patches
 
 
+def get_linux_x86_64_v164_core_patches() -> List[BinaryPatch]:
+    """Linux x86_64 (agy v1.6.4) 11 处原生思考槽位中文合流与反截断核心补丁"""
+    patches: List[BinaryPatch] = [
+        BinaryPatch(
+            name="markdown_safe_wordwrap_margin_jmp",
+            offset=0x0F500EFE,
+            original=bytes.fromhex("48898c2490180000"),
+            patched=bytes.fromhex("e962020000909090"),
+            description="在 render.renderDoc 设置 ansi.Options.WordWrap 前跳转至函数尾部对齐区，预留 4 列安全右边距",
+        ),
+        BinaryPatch(
+            name="markdown_safe_wordwrap_margin_cave",
+            offset=0x0F501165,
+            original=bytes.fromhex("cccccccccccccccccccccccccccccccccccccccccccccc"),
+            patched=bytes.fromhex("4883f9147e044883e90448898c2490180000e98afdffff"),
+            description="当 Markdown 折行宽度 > 20 时减 4 列并写回 options.WordWrap，根治中文右侧吞字",
+        ),
+        BinaryPatch(
+            name="native_thought_slot_zh_fusion",
+            offset=0x0F4DB60B,
+            original=bytes.fromhex(
+                "741a483948587506488b4860eb07b90000000066907505488b09eb0231c94889"
+                "8c24b81501004885c97437488b51504885d27406488b5a08eb0231db4885db74"
+                "164885d27409488b1a488b5208eb1731d231db6690eb0f90488b5940488b5148"
+                "eb0431d231db48899424c813010048899c2448150100e81abc00004885db488b"
+                "8c24c81301004885c9"
+            ),
+            patched=bytes.fromhex(
+                "740f483948587509488b4860488b09eb0231c948898c24b81501004885c9742e"
+                "488b7120488b5928488d53ff4881fa7f020000771f4883b9b000000000750683"
+                "780c03740f4889d94883cbffeb2531f631dbeb1f488b5150488b7140488b4948"
+                "4885d2740e48837a08007407488b32488b4a0848898c24c81301004889b42448"
+                "1501004885c9909090"
+            ),
+            description="在流式阶段及工具调用步骤将主模型生成的中文思考摘要直接注入 ▸ Thought 槽位（兼容 RawThinking 回退）",
+        ),
+        BinaryPatch(
+            name="step_content_render_fused_snippet",
+            offset=0x0F4DC1E3,
+            original=bytes.fromhex("7457"),
+            patched=bytes.fromhex("7e57"),
+            description="将 je 升级为 jle，确保 resp.len=-1 合流态正常渲染 ▸ Thought 第二行中文摘要",
+        ),
+        BinaryPatch(
+            name="step_content_low_verbosity_keep_thought",
+            offset=0x0F4DBD2B,
+            original=bytes.fromhex("741c"),
+            patched=bytes.fromhex("7e1c"),
+            description="将 verbosity=low 分支中的 je 升级为 jle，确保已合流中文思考块同样正常渲染而不被跳过",
+        ),
+        BinaryPatch(
+            name="step_content_suppress_dup_body",
+            offset=0x0F4DC40C,
+            original=bytes.fromhex("0f843c020000"),
+            patched=bytes.fromhex("0f8e3c020000"),
+            description="在流式与完成态汇聚闸门将 je 升级为 jle，自动抑制下方重复白字正文",
+        ),
+        BinaryPatch(
+            name="collapsed_thinking_keep_paragraphs",
+            offset=0x0F4D755C,
+            original=bytes.fromhex("7c32"),
+            patched=bytes.fromhex("eb32"),
+            description="禁止 collapsedThinkingSnippet 仅截取末段文本，完整保留全段中文思考",
+        ),
+        BinaryPatch(
+            name="collapsed_thinking_no_ellipsis_trunc",
+            offset=0x0F4D75AA,
+            original=bytes.fromhex("e89154feff"),
+            patched=bytes.fromhex("0f1f440000"),
+            description="移除 collapsedThinkingSnippet 中的 fitDetailText 截断调用，按终端宽度自动折行",
+        ),
+        BinaryPatch(
+            name="live_thinking_no_ellipsis_trunc",
+            offset=0x0F4DBB2F,
+            original=bytes.fromhex("e80c0ffeff"),
+            patched=bytes.fromhex("0f1f440000"),
+            description="移除流式纯思考阶段 fitDetailText 单行截断调用，流式思考同样完整自动折行",
+        ),
+        BinaryPatch(
+            name="milestone_thinking_no_trunc_1",
+            offset=0x0F4BDA60,
+            original=bytes.fromhex("e8dbefffff"),
+            patched=bytes.fromhex("0f1f440000"),
+            description="移除 semanticMilestoneLines 分支 1 的 fitDetailText 单行截断",
+        ),
+        BinaryPatch(
+            name="milestone_thinking_no_trunc_2",
+            offset=0x0F4BDC90,
+            original=bytes.fromhex("e8abedffff"),
+            patched=bytes.fromhex("0f1f440000"),
+            description="移除 semanticMilestoneLines 分支 2 的 fitDetailText 单行截断",
+        ),
+    ]
+    for p in patches:
+        assert len(p.original) == len(p.patched), f"Patch {p.name} length mismatch!"
+    return patches
+
+
+def get_linux_x86_64_v164_ui_patches() -> List[BinaryPatch]:
+    return _build_ui_patches((0x093921CB, 0x092AB5B7, 0x092C2F09, 0x092DA3EA, 0x09305B34))
+
+
 def get_linux_x86_64_v1511_core_patches() -> List[BinaryPatch]:
     """Linux x86_64 (agy v1.5.11) 10 处核心补丁"""
     return _build_linux_x86_64_core_patches(
@@ -422,6 +524,12 @@ def _auto_locate_linux_x86_64(data: bytes, ui_zh: bool = False) -> Optional[List
     ms_off = text_base + rel_funcs["/render.semanticMilestoneLines"][0]
     ms_sz = rel_funcs["/render.semanticMilestoneLines"][1]
     fit_off = text_base + rel_funcs["/render.fitDetailText"][0]
+
+    # 校验反推的 text_base 确实命中 Go 函数入口（防止通用闭包字节误命中无关函数）
+    if ct_off + ct_sz > len(data) or fit_off + 4 > len(data) or sc_off + sc_sz > len(data):
+        return None
+    if data[ct_off : ct_off + 4] != b"\x49\x3b\x66\x10" or data[fit_off : fit_off + 4] != b"\x49\x3b\x66\x10":
+        return None
 
     sc_buf = bytes(data[sc_off : sc_off + sc_sz])
     ct_buf = bytes(data[ct_off : ct_off + ct_sz])
@@ -674,6 +782,7 @@ def detect_binary_profile(data: bytes, ui_zh: bool = False) -> Tuple[str, List[B
 
     if data[:4] == ELF_MAGIC:
         for label, core_fn, ui_fn in [
+            ("Linux x86_64 ELF (agy v1.6.4)", get_linux_x86_64_v164_core_patches, get_linux_x86_64_v164_ui_patches),
             ("Linux x86_64 ELF (agy v1.5.11)", get_linux_x86_64_v1511_core_patches, get_linux_x86_64_v1511_ui_patches),
             ("Linux x86_64 ELF (agy v1.5.9)", get_linux_x86_64_v159_core_patches, get_linux_x86_64_v159_ui_patches),
         ]:
@@ -688,9 +797,9 @@ def detect_binary_profile(data: bytes, ui_zh: bool = False) -> Tuple[str, List[B
             return "Linux x86_64 ELF (gopclntab 自适应定位)", auto_patches
 
         # 回退至最新静态表以便输出清晰的逐项偏移诊断信息
-        fallback = get_linux_x86_64_v1511_core_patches()
+        fallback = get_linux_x86_64_v164_core_patches()
         if ui_zh:
-            fallback.extend(get_linux_x86_64_v1511_ui_patches())
+            fallback.extend(get_linux_x86_64_v164_ui_patches())
         return "Linux x86_64 ELF", fallback
 
     if data[:2] == PE_MAGIC:
